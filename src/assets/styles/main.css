@@ -1,0 +1,385 @@
+/* 浅蓝色和浅橙色主题 */
+:root {
+  --primary-color: #64b5f6; /* 浅蓝色 */
+  --secondary-color: #ffb74d; /* 浅橙色 */
+  --success-color: #34c759; /* 绿色 */
+  --warning-color: #ffcc00; /* 黄色 */
+  --danger-color: #ff3b30; /* 红色 */
+  --light-bg: #bbdefb; /* 淡蓝色背景 */
+  --dark-text: #333333; /* 深文字 */
+  --light-text: #666666; /* 浅文字 */
+  --border-color: #e0e0e0; /* 边框色 */
+  --card-bg: #ffffff; /* 卡片背景 */
+  --shadow: 0 2px 12px rgba(0, 0, 0, 0.1); /* 阴影 */
+  --theme-blue: #64b5f6; /* 主题浅蓝色 */
+  --theme-orange: #ffb74d; /* 主题浅橙色 */
+  --theme-blue-light: #bbdefb; /* 更浅的蓝色 */
+  --theme-orange-light: #ffe0b2; /* 更浅的橙色 */
+}
+
+/* 全局样式重置 */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  background-color: var(--light-bg);
+  color: var(--dark-text);
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+/* 容器样式 */
+.container {
+  max-width: 100%;
+  min-height: 100vh;
+  background-color: var(--card-bg);
+  padding: 20px;
+  position: relative;
+}
+
+/* 卡片样式 */
+.card {
+  background-color: var(--card-bg);
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: var(--shadow);
+  margin-bottom: 20px;
+}
+
+/* 标题样式 */
+h1, h2, h3, h4, h5, h6 {
+  color: var(--dark-text);
+  margin-bottom: 16px;
+  font-weight: 600;
+}
+
+h1 {
+  font-size: 28px;
+  text-align: center;
+  color: var(--primary-color);
+}
+
+h2 {
+  font-size: 22px;
+}
+
+h3 {
+  font-size: 18px;
+  color: var(--secondary-color);
+}
+
+/* 问题标题样式 */
+.question-title {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 20px;
+  color: var(--dark-text);
+  line-height: 1.4;
+}
+
+/* 选项容器 */
+.options-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+/* 选项样式 */
+.option-item {
+  display: flex;
+  align-items: center;
+  padding: 16px;
+  border-radius: 12px;
+  border: 2px solid var(--border-color);
+  background-color: var(--card-bg);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+.option-item:hover {
+  border-color: var(--primary-color);
+  background-color: rgba(0, 122, 255, 0.05);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 122, 255, 0.15);
+}
+
+.option-item.selected {
+  border-color: var(--primary-color);
+  background-color: rgba(0, 122, 255, 0.1);
+}
+
+.option-item.checkbox {
+  padding-left: 40px;
+}
+
+/* 单选/多选按钮样式 */
+.radio-button, .checkbox-button {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--border-color);
+  border-radius: 50%;
+  margin-right: 12px;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.checkbox-button {
+  border-radius: 4px;
+}
+
+.radio-button.selected::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 10px;
+  height: 10px;
+  background-color: var(--primary-color);
+  border-radius: 50%;
+}
+
+.checkbox-button.selected::after {
+  content: '✓';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--primary-color);
+  font-weight: bold;
+  font-size: 14px;
+}
+
+/* 评分组件样式 */
+.rate-container {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 20px;
+  justify-content: center;
+}
+
+.rate-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.rate-stars {
+  display: flex;
+  gap: 4px;
+}
+
+.star {
+  font-size: 24px;
+  color: var(--border-color);
+  cursor: pointer;
+  transition: color 0.3s ease;
+}
+
+.star.active {
+  color: var(--secondary-color);
+}
+
+/* 文本输入框样式 */
+.text-input {
+  width: 100%;
+  padding: 16px;
+  border: 2px solid var(--border-color);
+  border-radius: 12px;
+  font-size: 16px;
+  margin-bottom: 20px;
+  transition: all 0.3s ease;
+}
+
+.text-input:focus {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.1);
+}
+
+/* 文本域样式 */
+.textarea {
+  width: 100%;
+  padding: 16px;
+  border: 2px solid var(--border-color);
+  border-radius: 12px;
+  font-size: 16px;
+  min-height: 150px;
+  resize: vertical;
+  margin-bottom: 20px;
+  transition: all 0.3s ease;
+}
+
+.textarea:focus {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.1);
+}
+
+/* 按钮样式 */
+.button {
+  padding: 14px 32px;
+  border: none;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  min-width: 120px;
+}
+
+.button-primary {
+  background-color: var(--primary-color);
+  color: white;
+}
+
+.button-primary:hover {
+  background-color: #0056b3;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 122, 255, 0.3);
+}
+
+.button-secondary {
+  background-color: var(--secondary-color);
+  color: white;
+}
+
+.button-secondary:hover {
+  background-color: #e08900;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(255, 149, 0, 0.3);
+}
+
+.button-disabled {
+  background-color: var(--border-color);
+  color: var(--light-text);
+  cursor: not-allowed;
+}
+
+.button-disabled:hover {
+  background-color: var(--border-color);
+  transform: none;
+  box-shadow: none;
+}
+
+/* 按钮组样式 */
+.button-group {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  margin-top: 30px;
+}
+
+/* 进度条样式 */
+.progress-container {
+  width: 100%;
+  height: 8px;
+  background-color: var(--border-color);
+  border-radius: 4px;
+  margin-bottom: 20px;
+  overflow: hidden;
+}
+
+.progress-bar {
+  height: 100%;
+  background-color: var(--primary-color);
+  border-radius: 4px;
+  transition: width 0.3s ease;
+}
+
+/* 提示文本样式 */
+.hint-text {
+  font-size: 14px;
+  color: var(--light-text);
+  margin-bottom: 16px;
+}
+
+.required {
+  color: var(--danger-color);
+  margin-left: 4px;
+}
+
+/* 排序组件样式 */
+.rank-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.rank-item {
+  display: flex;
+  align-items: center;
+  padding: 16px;
+  border-radius: 12px;
+  border: 2px solid var(--border-color);
+  background-color: var(--card-bg);
+  cursor: move;
+  transition: all 0.3s ease;
+}
+
+.rank-item:hover {
+  border-color: var(--primary-color);
+  background-color: rgba(0, 122, 255, 0.05);
+}
+
+.rank-item.dragging {
+  opacity: 0.5;
+  transform: scale(1.05);
+}
+
+.rank-number {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background-color: var(--primary-color);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  margin-right: 12px;
+}
+
+/* 其他选项输入框 */
+.other-input {
+  margin-top: 12px;
+  padding-left: 32px;
+}
+
+/* 疯狂动物城主题装饰 */
+.zootopia-bg {
+  background: linear-gradient(135deg, var(--zootopia-blue-light) 0%, var(--primary-color) 100%);
+}
+
+.zootopia-card {
+  border-top: 4px solid var(--secondary-color);
+}
+
+/* 响应式设计 */
+@media (min-width: 768px) {
+  .container {
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 40px 20px;
+  }
+  
+  .card {
+    padding: 32px;
+  }
+  
+  h1 {
+    font-size: 32px;
+  }
+  
+  .question-title {
+    font-size: 20px;
+  }
+}
