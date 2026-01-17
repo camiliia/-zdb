@@ -36,7 +36,7 @@
           上一题
         </button>
         <button class="button button-primary" @click="nextQuestion">
-          提交问卷
+          生成建议
         </button>
       </div>
     </div>
@@ -49,6 +49,7 @@ import { useRouter } from 'vue-router'
 import { useStore } from 'vuex'
 import QuestionRate from '../../components/QuestionRate.vue'
 import TreadmillProgress from '../../components/TreadmillProgress.vue'
+import { setSurveyCompleted } from '../../utils/cookie'
 
 const router = useRouter()
 const store = useStore()
@@ -102,7 +103,7 @@ const prevQuestion = () => {
 }
 
 // 提交问卷
-const nextQuestion = () => {
+const nextQuestion = async () => {
   // 验证所有评分
   let isValid = true
   error.value = ''
@@ -130,8 +131,16 @@ const nextQuestion = () => {
   // 保存答案
   store.commit('updateF3Values', ratingsValues)
   
-  // 跳转到提交页
-  router.push('/submit')
+  // 设置结束时间到Vuex
+  store.commit('updateSurveyMeta', {
+    end_time: new Date().toISOString()
+  })
+  
+  // 设置Cookie标记用户已完成问卷
+  setSurveyCompleted()
+  
+  // 直接跳转到AI建议页面
+  router.push('/recommendation')
 }
 </script>
 

@@ -57,6 +57,7 @@ import { useRouter } from 'vue-router'
 import { onMounted } from 'vue'
 import { useStore } from 'vuex'
 import { isWechat, configureWechat, setShareConfig } from '../utils/wechatShare'
+import { deleteCookie } from '../utils/cookie'
 
 const router = useRouter()
 const store = useStore()
@@ -168,6 +169,9 @@ const copyLink = async () => {
 const restartSurvey = () => {
   // 重置问卷数据
   store.commit('resetSurveyData')
+  
+  // 删除已完成问卷的Cookie
+  deleteCookie('survey_completed')
   
   // 跳转到首页
   router.push('/')

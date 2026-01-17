@@ -1,4 +1,5 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHashHistory } from 'vue-router'
+import { getCookie, hasCompletedSurvey } from '../utils/cookie'
 
 const routes = [
   {
@@ -158,7 +159,7 @@ const routes = [
 ]
 
 const router = createRouter({
-  history: createWebHistory(),
+  history: createWebHashHistory(),
   routes
 })
 
@@ -197,10 +198,127 @@ const pageProgress = {
   F3: { progress: 100, questionType: 'single' }
 }
 
-// 导航守卫 - 更新跑步机进度
+// 检查问卷是否完整
+const validateSurveyCompletion = (surveyData) => {
+  let missingFields = []
+  
+  // 验证A部分（基础认知）
+  if (!surveyData.part_a.a1_pressure_level) {
+    missingFields.push('A1')
+  }
+  if (!surveyData.part_a.a4_experience_type) {
+    missingFields.push('A4')
+  }
+  
+  // 根据A4答案验证B部分（商业疗愈）
+  if ((surveyData.part_a.a4_experience_type === 'commercial_only' || surveyData.part_a.a4_experience_type === 'both')) {
+    if (surveyData.part_b.b0_types.length === 0) {
+      missingFields.push('B0')
+    }
+    if (!surveyData.part_b.b1_frequency) {
+      missingFields.push('B1')
+    }
+    if (!surveyData.part_b.b1_budget) {
+      missingFields.push('B1_budget')
+    }
+    if (surveyData.part_b.b2_channels.length === 0) {
+      missingFields.push('B2')
+    }
+    if (surveyData.part_b.b3_decision_factors.length === 0) {
+      missingFields.push('B3')
+    }
+    // 验证评分项
+    for (const [key, value] of Object.entries(surveyData.part_b.b4_ratings)) {
+      if (value === null) {
+        missingFields.push('B4')
+        break
+      }
+    }
+  }
+  
+  // 根据A4答案验证C部分（社群疗愈）
+  if ((surveyData.part_a.a4_experience_type === 'community_only' || surveyData.part_a.a4_experience_type === 'both')) {
+    if (surveyData.part_c.c0_activities.length === 0) {
+      missingFields.push('C0')
+    }
+    if (surveyData.part_c.c1_motives.length === 0) {
+      missingFields.push('C1')
+    }
+    if (!surveyData.part_c.c1_frequency) {
+      missingFields.push('C1_frequency')
+    }
+    // 验证评分项
+    for (const [key, value] of Object.entries(surveyData.part_c.c2_ratings)) {
+      if (value === null) {
+        missingFields.push('C2')
+        break
+      }
+    }
+  }
+  
+  // 验证D部分（模式对比）
+  for (const [key, value] of Object.entries(surveyData.part_d.d1_cognition)) {
+    if (value === null) {
+      missingFields.push('D1')
+      break
+    }
+  }
+  if (!surveyData.part_d.d2_preference) {
+    missingFields.push('D2')
+  }
+  if (surveyData.part_d.d2_reasons.length === 0) {
+    missingFields.push('D2_reasons')
+  }
+  for (const [key, value] of Object.entries(surveyData.part_d.d3_interests)) {
+    if (value === null) {
+      missingFields.push('D3')
+      break
+    }
+  }
+  
+  // 验证F部分（背景信息）
+  if (!surveyData.part_f.f1_birth_year) {
+    missingFields.push('F1')
+  }
+  if (!surveyData.part_f.f1_gender) {
+    missingFields.push('F1_gender')
+  }
+  if (!surveyData.part_f.f1_education) {
+    missingFields.push('F1_education')
+  }
+  if (!surveyData.part_f.f1_job) {
+    missingFields.push('F1_job')
+  }
+  if (!surveyData.part_f.f1_income) {
+    missingFields.push('F1_income')
+  }
+  if (!surveyData.part_f.f2_duration_in_mianyang) {
+    missingFields.push('F2')
+  }
+  if (!surveyData.part_f.f2_district) {
+    missingFields.push('F2_district')
+  }
+  if (!surveyData.part_f.f2_living_status) {
+    missingFields.push('F2_living_status')
+  }
+  if (!surveyData.part_f.f2_social_app_time) {
+    missingFields.push('F2_social_app_time')
+  }
+  for (const [key, value] of Object.entries(surveyData.part_f.f3_values)) {
+    if (value === null) {
+      missingFields.push('F3')
+      break
+    }
+  }
+  
+  return missingFields.length === 0
+}
+
+// 导航守卫 - 更新跑步机进度和Cookie检查
 router.beforeEach((to, from, next) => {
   // 导入store
   import('../store').then(({ default: store }) => {
+    // 更新跑步机进度
     const pageProgressConfig = pageProgress[to.name]
     if (pageProgressConfig) {
       store.commit('updateTreadmill', {
@@ -208,7 +326,43 @@ router.beforeEach((to, from, next) => {
         questionType: pageProgressConfig.questionType
       })
     }
-    next()
+    
+    // 检查用户是否一道题都没有做
+    const surveyData = store.getters.getFullSurveyData
+    const hasStartedSurvey = () => {
+      // 检查A部分是否有回答
+      if (surveyData.part_a.a1_pressure_level !== null) return true
+      if (surveyData.part_a.a4_experience_type !== null) return true
+      // 检查其他部分是否有初始化或回答
+      return !!surveyData.part_b || !!surveyData.part_c
+    }
+    
+    // 如果用户访问的不是首页，且一道题都没有做，重定向到首页
+    if (to.path !== '/' && !hasStartedSurvey()) {
+      console.log('用户未开始填写问卷，重定向到首页')
+      next('/')
+      return
+    }
+    
+    // 如果用户访问推荐页面，检查问卷是否完整
+    if (to.path === '/recommendation' && !hasCompletedSurvey()) {
+      // 检查问卷是否完整
+      if (!validateSurveyCompletion(surveyData)) {
+        console.log('问卷未完成，重定向到首页')
+        next('/')
+        return
+      }
+    }
+    
+    // Cookie检查逻辑
+    // 如果用户已完成问卷且访问首页，重定向到建议页面
+    if (hasCompletedSurvey() && to.path === '/') {
+      console.log('用户已完成问卷，重定向到建议页面')
+      next('/recommendation')
+    } else {
+      // 否则继续正常导航
+      next()
+    }
   })
 })
 

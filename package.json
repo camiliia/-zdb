@@ -11,6 +11,7 @@
   "dependencies": {
     "axios": "^1.6.7",
     "epic-spinners": "^2.0.0",
+    "html2canvas": "^1.4.1",
     "loaders.css": "^0.1.2",
     "vue": "^3.4.21",
     "vue-router": "^4.3.0",

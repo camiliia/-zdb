@@ -43,6 +43,11 @@ export default createStore({
     }
   ],
   state: {
+    // 错误信息
+    error: {
+      message: '',
+      type: ''
+    },
     // 问卷元数据
     survey_meta: {
       start_time: new Date().toISOString(),
@@ -111,11 +116,59 @@ export default createStore({
   getters: {
     // 获取完整问卷数据
     getFullSurveyData: (state) => {
+      // 确保B部分和C部分有默认结构
+      const defaultPartB = {
+        b0_types: [],
+        b0_type_other: '',
+        b1_frequency: null,
+        b1_budget: null,
+        b2_channels: [],
+        b2_channel_other: '',
+        b3_decision_factors: [],
+        b4_ratings: {
+          environment: null,
+          professionalism: null,
+          process: null,
+          immediate_effect: null,
+          long_term_effect: null,
+          cost_performance: null
+        },
+        b5_participation_form: null,
+        b6_psychology: {
+          investment: null,
+          luxury: null,
+          stigma: null
+        },
+        b7_pain_points: [],
+        b7_pain_point_other: ''
+      }
+      
+      const defaultPartC = {
+        c0_activities: [],
+        c0_activity_other: '',
+        c1_motives: [],
+        c1_frequency: null,
+        c2_ratings: {
+          openness: null,
+          quality: null,
+          trust: null,
+          support: null,
+          leadership: null
+        },
+        c3_roles: [],
+        c4_advantage: null,
+        c4_advantage_other: '',
+        c4_challenge: null,
+        c4_challenge_other: '',
+        c5_price_limit: null,
+        c5_payment_attitude: null
+      }
+      
       return {
         survey_meta: state.survey_meta,
         part_a: state.part_a,
-        part_b: state.part_b,
-        part_c: state.part_c,
+        part_b: state.part_b || defaultPartB,
+        part_c: state.part_c || defaultPartC,
         part_d: state.part_d,
         part_e: state.part_e,
         part_f: state.part_f
@@ -242,10 +295,18 @@ export default createStore({
     updateCurrentQuestion(state, question) {
       state.currentQuestion = question
     },
+    // 设置错误信息
+    setError(state, payload) {
+      state.error = { ...state.error, ...payload }
+    },
     // 重置问卷数据
     resetSurveyData(state) {
       const newState = {
         ...this.state,
+        error: {
+          message: '',
+          type: ''
+        },
         survey_meta: {
           start_time: new Date().toISOString(),
           end_time: '',

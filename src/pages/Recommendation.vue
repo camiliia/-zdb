@@ -6,6 +6,14 @@
         <div class="subtitle">基于您的回答，为您量身定制</div>
       </div>
       
+      <!-- 错误提示 -->
+      <div v-if="errorMessage" class="error-alert">
+        <div class="error-content">
+          <span class="error-icon">⚠️</span>
+          <span class="error-text">{{ errorMessage }}</span>
+        </div>
+      </div>
+      
       <!-- 加载状态 -->
       <div v-if="loading" class="loading-container">
         <BrewingTeaLoader />
@@ -23,7 +31,9 @@
       
       <!-- 建议内容 -->
       <div v-else class="recommendation-content">
-        <div class="content-section" v-html="formattedContent"></div>
+        <div class="content-section">
+          <TypewriterText :text="content" :speed="50" />
+        </div>
         
         <!-- 操作按钮 -->
         <div class="button-group">
@@ -70,12 +80,14 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed, watch } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useStore } from 'vuex'
 import { submitSurveyStream } from '../utils/api'
 import BrewingTeaLoader from '../components/BrewingTeaLoader.vue'
+import TypewriterText from '../components/TypewriterText.vue'
 import { isWechat, configureWechat, setShareConfig } from '../utils/wechatShare'
+import html2canvas from 'html2canvas'
 
 const router = useRouter()
 const route = useRoute()
@@ -85,45 +97,14 @@ const loading = ref(true)
 const error = ref(false)
 const errorMessage = ref('')
 const content = ref('')
-const displayedContent = ref('')
-const typingSpeed = ref(30) // 打字速度，单位ms，调整为更舒适的阅读速度
 const surveyData = ref(null)
-
-// 格式化内容为HTML（保留换行和添加样式）
-const formattedContent = computed(() => {
-  if (!displayedContent.value) return ''
-  
-  // 复制原始内容
-  let html = displayedContent.value
-  
-  // 替换换行符为<br>
-  html = html.replace(/\n/g, '<br>')
-  
-  // 处理特殊标记
-  html = html.replace(/\*\*([^\*]+)\*\*/g, '<strong class="emphasis">$1</strong>')
-  
-  // 处理标题
-  html = html.replace(/^# (.+)$/gm, '<h3 class="section-title">$1</h3>')
-  
-  // 处理列表项
-  html = html.replace(/^- (.+)$/gm, '<div class="list-item">• $1</div>')
-  
-  // 处理特殊符号
-  html = html.replace(/￮/g, '') // 移除特殊分隔符
-  
-  return html
-})
-
-// 打字机效果控制
-const typeInterval = ref(null)
-const currentIndex = ref(0)
 const showShareOptions = ref(false)
 
 // 当前页面的分享信息
 const shareInfo = {
   title: '我的专属疗愈建议',
   description: '基于绵阳青年疗愈消费行为调查生成的专属建议',
-  url: window.location.origin,
+  url: window.location.origin, // 分享链接指向首页
   image: `${window.location.origin}/vite.svg`
 }
 
@@ -136,6 +117,66 @@ const getWechatConfig = async () => {
     timestamp: Math.floor(Date.now() / 1000), // 当前时间戳
     nonceStr: Math.random().toString(36).substring(2, 15), // 随机串
     signature: 'mockSignature1234567890' // 模拟签名
+  }
+}
+
+// 生成截图
+const generateScreenshot = async () => {
+  try {
+    const contentElement = document.querySelector('.content-section')
+    if (!contentElement) {
+      throw new Error('找不到要截图的内容元素')
+    }
+    
+    // 为了确保截图完整，我们可以临时创建一个副本，添加一些样式
+    const cloneElement = contentElement.cloneNode(true)
+    cloneElement.style.width = '800px'
+    cloneElement.style.padding = '20px'
+    cloneElement.style.backgroundColor = '#fef9c3'
+    cloneElement.style.borderRadius = '15px'
+    cloneElement.style.border = '3px solid #ffd166'
+    
+    // 添加标题
+    const titleElement = document.createElement('div')
+    titleElement.style.fontFamily = 'CuteFont, cursive'
+    titleElement.style.color = '#ff6b6b'
+    titleElement.style.textShadow = '2px 2px 0px #ffe66d'
+    titleElement.style.fontSize = '2rem'
+    titleElement.style.textAlign = 'center'
+    titleElement.style.marginBottom = '20px'
+    titleElement.textContent = '✨ 您的专属疗愈建议 ✨'
+    cloneElement.insertBefore(titleElement, cloneElement.firstChild)
+    
+    // 添加副标题
+    const subtitleElement = document.createElement('div')
+    subtitleElement.style.textAlign = 'center'
+    subtitleElement.style.color = '#4ecdc4'
+    subtitleElement.style.fontSize = '1rem'
+    subtitleElement.style.marginBottom = '20px'
+    subtitleElement.textContent = '基于绵阳青年疗愈消费行为调查生成'
+    cloneElement.insertBefore(subtitleElement, cloneElement.children[1])
+    
+    // 添加到文档中但不可见
+    cloneElement.style.position = 'absolute'
+    cloneElement.style.left = '-9999px'
+    cloneElement.style.top = '-9999px'
+    document.body.appendChild(cloneElement)
+    
+    // 生成截图
+    const canvas = await html2canvas(cloneElement, {
+      scale: 2, // 提高清晰度
+      useCORS: true,
+      backgroundColor: '#fef9c3'
+    })
+    
+    // 移除临时元素
+    document.body.removeChild(cloneElement)
+    
+    // 返回截图的data URL
+    return canvas.toDataURL('image/png')
+  } catch (err) {
+    console.error('生成截图失败:', err)
+    throw err
   }
 }
 
@@ -162,40 +203,138 @@ onMounted(() => {
   initWechatShare()
 })
 
-// 优化的打字机效果，适合流式数据
-const typeContent = () => {
-  // 清除之前的定时器
-  if (typeInterval.value) {
-    clearInterval(typeInterval.value)
-  }
-  
-  // 如果当前已经显示了所有内容，直接更新
-  if (displayedContent.value.length >= content.value.length) {
-    displayedContent.value = content.value
-    return
-  }
-  
-  // 设置当前索引为已显示内容的长度
-  currentIndex.value = displayedContent.value.length
-  
-  // 开始打字
-  typeInterval.value = setInterval(() => {
-    if (currentIndex.value < content.value.length) {
-      displayedContent.value += content.value.charAt(currentIndex.value)
-      currentIndex.value++
-    } else {
-      clearInterval(typeInterval.value)
-      typeInterval.value = null
-    }
-  }, typingSpeed.value)
-}
-
-// 监听content变化，触发打字机效果
+// 监听content变化，保存到本地存储
 watch(content, (newContent) => {
   if (newContent) {
-    typeContent()
+    // 保存到本地存储
+    const surveyId = getSurveyId()
+    localStorage.setItem(`${surveyId}_recommendation`, newContent)
   }
-})
+}, { immediate: true })  // 添加immediate选项，确保初始值也会触发
+
+// 检查问卷是否完整
+const validateSurveyCompletion = () => {
+  const data = store.getters.getFullSurveyData
+  let missingFields = []
+  
+  // 验证A部分（基础认知）
+  if (!data.part_a.a1_pressure_level) {
+    missingFields.push('A1 您对当前压力程度的认知')
+  }
+  if (!data.part_a.a4_experience_type) {
+    missingFields.push('A4 您是否有过疗愈消费或参与社群疗愈的经历')
+  }
+  
+  // 根据A4答案验证B部分（商业疗愈）
+  if ((data.part_a.a4_experience_type === 'commercial_only' || data.part_a.a4_experience_type === 'both')) {
+    if (data.part_b.b0_types.length === 0) {
+      missingFields.push('B0 您尝试过的商业疗愈类型')
+    }
+    if (!data.part_b.b1_frequency) {
+      missingFields.push('B1 您进行商业疗愈的频率')
+    }
+    if (!data.part_b.b1_budget) {
+      missingFields.push('B1 您平均每次愿意为商业疗愈投入的预算')
+    }
+    if (data.part_b.b2_channels.length === 0) {
+      missingFields.push('B2 您了解商业疗愈的渠道')
+    }
+    if (data.part_b.b3_decision_factors.length === 0) {
+      missingFields.push('B3 影响您选择商业疗愈的因素')
+    }
+    // 验证评分项
+    for (const [key, value] of Object.entries(data.part_b.b4_ratings)) {
+      if (value === null) {
+        missingFields.push('B4 商业疗愈体验评分')
+        break
+      }
+    }
+  }
+  
+  // 根据A4答案验证C部分（社群疗愈）
+  if ((data.part_a.a4_experience_type === 'community_only' || data.part_a.a4_experience_type === 'both')) {
+    if (data.part_c.c0_activities.length === 0) {
+      missingFields.push('C0 您参与过的社群疗愈活动')
+    }
+    if (data.part_c.c1_motives.length === 0) {
+      missingFields.push('C1 您参与社群疗愈的动机')
+    }
+    if (!data.part_c.c1_frequency) {
+      missingFields.push('C1 您参与社群疗愈的频率')
+    }
+    // 验证评分项
+    for (const [key, value] of Object.entries(data.part_c.c2_ratings)) {
+      if (value === null) {
+        missingFields.push('C2 社群疗愈体验评分')
+        break
+      }
+    }
+  }
+  
+  // 验证D部分（模式对比）
+  for (const [key, value] of Object.entries(data.part_d.d1_cognition)) {
+    if (value === null) {
+      missingFields.push('D1 对不同疗愈模式的认知')
+      break
+    }
+  }
+  if (!data.part_d.d2_preference) {
+    missingFields.push('D2 您更倾向的疗愈模式')
+  }
+  if (data.part_d.d2_reasons.length === 0) {
+    missingFields.push('D2 选择倾向模式的原因')
+  }
+  for (const [key, value] of Object.entries(data.part_d.d3_interests)) {
+    if (value === null) {
+      missingFields.push('D3 对创新疗愈模式的兴趣')
+      break
+    }
+  }
+  
+  // 验证F部分（背景信息）
+  if (!data.part_f.f1_birth_year) {
+    missingFields.push('F1 您的出生年份')
+  }
+  if (!data.part_f.f1_gender) {
+    missingFields.push('F1 您的性别')
+  }
+  if (!data.part_f.f1_education) {
+    missingFields.push('F1 您的最高学历')
+  }
+  if (!data.part_f.f1_job) {
+    missingFields.push('F1 您的职业')
+  }
+  if (!data.part_f.f1_income) {
+    missingFields.push('F1 您的个人月收入')
+  }
+  if (!data.part_f.f2_duration_in_mianyang) {
+    missingFields.push('F2 您在绵阳的时长')
+  }
+  if (!data.part_f.f2_district) {
+    missingFields.push('F2 您主要活动的区/县')
+  }
+  if (!data.part_f.f2_living_status) {
+    missingFields.push('F2 您的居住情况')
+  }
+  if (!data.part_f.f2_social_app_time) {
+    missingFields.push('F2 您日均使用社交APP的时长')
+  }
+  for (const [key, value] of Object.entries(data.part_f.f3_values)) {
+    if (value === null) {
+      missingFields.push('F3 您的价值观倾向')
+      break
+    }
+  }
+  
+  return missingFields
+}
+
+// 生成唯一标识符用于本地存储
+const getSurveyId = () => {
+  // 使用问卷开始时间作为唯一标识符
+  const surveyMeta = store.getters.getFullSurveyData.survey_meta
+  return `survey_${surveyMeta.start_time.replace(/[^a-zA-Z0-9]/g, '_')}`
+}
 
 // 初始化页面
 onMounted(() => {
@@ -203,13 +342,36 @@ onMounted(() => {
     // 获取问卷数据
     surveyData.value = store.getters.getFullSurveyData
     
-    // 发送流式请求
-    sendStreamRequest()
+    // 验证问卷是否完整
+    const missingFields = validateSurveyCompletion()
+    if (missingFields.length > 0) {
+      loading.value = false
+      error.value = true
+      console.log('问卷尚未完成，重定向到首页')
+      // 直接重定向到首页
+      router.push('/')
+      return
+    }
+    
+    // 检查本地存储中是否有保存的建议内容
+    const surveyId = getSurveyId()
+    const savedContent = localStorage.getItem(`${surveyId}_recommendation`)
+    
+    if (savedContent) {
+      // 如果有保存的内容，直接使用
+      content.value = savedContent
+      loading.value = false
+      console.log('使用本地存储的建议内容')
+    } else {
+      // 否则发送流式请求
+      sendStreamRequest()
+    }
   } catch (err) {
     console.error('页面初始化错误:', err)
     loading.value = false
     error.value = true
-    errorMessage.value = '页面初始化失败，请刷新重试'
+    // 发生错误也重定向到首页
+    router.push('/')
   }
 })
 
@@ -225,16 +387,21 @@ const sendStreamRequest = () => {
       throw new Error('问卷数据无效')
     }
     
+    console.log('开始发送流式请求')
+    
     submitSurveyStream(
       surveyData.value,
-      // 处理新块
+      // 处理新块 - 数据一到达就立即处理
       (chunk, accumulated) => {
+        console.log('收到数据块:', chunk.length, '字符，累计:', accumulated.length)
+        
+        // 立即更新content.value，TypewriterText组件会自动处理打字机效果
         content.value = accumulated
       },
       // 完成回调
       (finalResult) => {
         loading.value = false
-        console.log('流式请求完成:', finalResult)
+        console.log('流式请求完成:', finalResult.length)
       },
       // 错误回调
       (err) => {
@@ -281,12 +448,32 @@ const shareToWeibo = () => {
 }
 
 // 分享到朋友圈
-const shareToMoments = () => {
-  if (navigator.userAgent.toLowerCase().includes('micromessenger')) {
-    alert('请点击右上角的「...」，选择「分享到朋友圈」进行分享')
-  } else {
-    copyLink()
-    alert('链接已复制到剪贴板，请在微信中粘贴分享到朋友圈')
+const shareToMoments = async () => {
+  try {
+    if (navigator.userAgent.toLowerCase().includes('micromessenger')) {
+      // 生成截图
+      const screenshotDataUrl = await generateScreenshot()
+      
+      // 更新微信分享配置，使用截图作为分享图片
+      if (typeof wx !== 'undefined') {
+        wx.updateTimelineShareData({
+          title: shareInfo.title,
+          link: shareInfo.url,
+          imgUrl: screenshotDataUrl,
+          success: () => {
+            console.log('分享到朋友圈配置成功')
+          }
+        })
+      }
+      
+      alert('请点击右上角的「...」，选择「分享到朋友圈」进行分享\n(已自动为您生成建议截图)')
+    } else {
+      copyLink()
+      alert('链接已复制到剪贴板，请在微信中粘贴分享到朋友圈')
+    }
+  } catch (err) {
+    console.error('分享到朋友圈失败:', err)
+    alert('分享准备失败，请重试')
   }
   showShareOptions.value = false
 }
@@ -452,6 +639,25 @@ const goToComplete = () => {
   40% {
     transform: scale(1);
   }
+}
+
+.error-alert {
+  background-color: #fff3cd;
+  border: 1px solid #ffeeba;
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 20px;
+}
+
+.error-content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.error-text {
+  color: #856404;
+  font-size: 14px;
 }
 
 .error-container {

@@ -67,28 +67,12 @@
         >
           {{ submitting ? '提交中...' : '提交问卷' }}
         </button>
-        <!-- 测试路由的链接 -->
-        <a href="/recommendation" class="button button-primary">直接访问建议页面</a>
       </div>
       
       <!-- 提交加载状态 -->
       <div v-if="submitting" class="submitting-container">
         <BrewingTeaLoader />
         <div class="submitting-text">正在提交问卷，请稍候...</div>
-      </div>
-      
-      <!-- 提交结果 -->
-      <div v-else-if="submitSuccess" class="success-message">
-        <div class="success-icon">✓</div>
-        <h3>提交成功！</h3>
-        <div class="result-content">
-          {{ resultMessage }}
-        </div>
-        <div class="button-group">
-          <button class="button button-primary" @click="goToComplete">
-            完成
-          </button>
-        </div>
       </div>
     </div>
   </div>
@@ -104,8 +88,6 @@ import BrewingTeaLoader from '../components/BrewingTeaLoader.vue'
 const router = useRouter()
 const store = useStore()
 const submitting = ref(false)
-const submitSuccess = ref(false)
-const resultMessage = ref('')
 
 // 获取问卷数据
 const surveyData = computed(() => store.getters.getFullSurveyData)
@@ -215,26 +197,26 @@ const submitSurveyLocal = async () => {
     // 获取完整问卷数据
     const fullSurveyData = store.getters.getFullSurveyData
     
-    // 调用API提交问卷数据
-    const response = await apiSubmitSurvey(fullSurveyData)
-    
-    // 提交成功，跳转到建议页面
+    // 直接跳转到建议页面，不等待API返回
     router.push('/recommendation')
+    
+    // 异步调用API提交问卷数据（不阻塞页面跳转）
+    await apiSubmitSurvey(fullSurveyData)
     
   } catch (error) {
     console.error('提交失败：', error)
-    alert('提交失败，请稍后重试')
-    submitting.value = false
+    // 如果页面已经跳转，这里的错误处理可能不会显示
+    // 可以考虑将错误信息保存到Vuex，在建议页面显示
+    store.commit('setError', {
+      message: '问卷数据提交失败，但不影响您查看建议'
+    })
   } finally {
-    // 确保无论成功还是失败都重置提交状态
+    // 确保重置提交状态
     submitting.value = false
   }
 }
 
-// 前往完成页
-const goToComplete = () => {
-  router.push('/complete')
-}
+
 </script>
 
 <style scoped>
@@ -265,39 +247,7 @@ const goToComplete = () => {
   line-height: 1.6;
 }
 
-.success-message {
-  margin-top: 30px;
-  padding: 30px;
-  background-color: rgba(52, 199, 89, 0.1);
-  border: 2px solid var(--success-color);
-  border-radius: 16px;
-  text-align: center;
-}
 
-.success-icon {
-  width: 64px;
-  height: 64px;
-  background-color: var(--success-color);
-  color: white;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 32px;
-  margin: 0 auto 20px;
-}
-
-.success-message h3 {
-  color: var(--success-color);
-  margin-bottom: 20px;
-}
-
-.result-content {
-  margin-bottom: 30px;
-  font-size: 16px;
-  line-height: 1.8;
-  white-space: pre-line;
-}
 
 /* 提交加载状态样式 */
 .submitting-container {

@@ -20,13 +20,21 @@
         <!-- 主要活动区/县 -->
         <div class="form-group">
           <label class="form-label">主要活动区/县：<span class="required">*</span></label>
-          <input
-            type="text"
+          <select
             class="text-input"
-            placeholder="例如：涪城区、游仙区等"
             v-model="formData.district"
-            maxlength="50"
-          />
+          >
+            <option value="">请选择区/县</option>
+            <option value="涪城区">涪城区</option>
+            <option value="游仙区">游仙区</option>
+            <option value="安州区">安州区</option>
+            <option value="江油市">江油市</option>
+            <option value="三台县">三台县</option>
+            <option value="梓潼县">梓潼县</option>
+            <option value="盐亭县">盐亭县</option>
+            <option value="平武县">平武县</option>
+            <option value="北川羌族自治县">北川羌族自治县</option>
+          </select>
         </div>
         
         <!-- 居住情况 -->

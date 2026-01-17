@@ -1,12 +1,13 @@
 import axios from 'axios'
 
-// 创建axios实例
+// 创建axios实例，使用明确的后端API地址
 const api = axios.create({
-  baseURL: import.meta.env.VITE_APP_API_BASE_URL || '/api',
+  baseURL: 'http://159.75.37.44:8082',
   timeout: 15000,
   headers: {
     'Content-Type': 'application/json'
-  }
+  },
+  withCredentials: false
 })
 
 // 请求拦截器
@@ -67,42 +68,112 @@ export const submitSurvey = async (data) => {
 
 // 提交问卷数据（流式响应）
 export const submitSurveyStream = (data, onChunk, onComplete, onError) => {
-  const baseUrl = import.meta.env.VITE_APP_API_BASE_URL || '/api'
-  const url = `${baseUrl}/getSurvey`
+  // 使用明确的后端API地址
+  const url = 'http://159.75.37.44:8082/getSurvey'
+  
+  console.log('开始流式请求')
   
   fetch(url, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify(data)
+    body: JSON.stringify(data),
+    credentials: 'omit'
   })
   .then(response => {
+    console.log('响应开始:', response)
+    
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`)
     }
     
-    const reader = response.body.getReader()
-    const decoder = new TextDecoder('utf-8')
-    let result = ''
-    
-    const processChunk = ({ done, value }) => {
-      if (done) {
-        onComplete(result)
-        return
-      }
-      
-      const chunk = decoder.decode(value, { stream: true })
-      result += chunk
-      onChunk(chunk, result)
-      reader.read().then(processChunk).catch(onError)
+    // 确保响应支持流式处理
+    if (!response.body) {
+      throw new Error('Response body is not readable')
     }
     
-    reader.read().then(processChunk).catch(onError)
+    const reader = response.body.getReader()
+    const decoder = new TextDecoder('utf-8')
+    let sseBuffer = '' // 存储未处理的SSE消息
+    let accumulatedContent = '' // 存储已处理的累积内容
+    let isComplete = false
+    
+    // 定义处理数据的函数
+    const processSSEData = (chunk) => {
+      if (chunk) {
+        // 解码并添加到SSE缓冲区
+        sseBuffer += decoder.decode(chunk, { stream: true })
+        
+        // 处理完整的SSE消息
+        let boundaryIndex
+        while ((boundaryIndex = sseBuffer.indexOf('\n\n')) !== -1) {
+          const message = sseBuffer.slice(0, boundaryIndex)
+          sseBuffer = sseBuffer.slice(boundaryIndex + 2)
+          
+          // 解析SSE消息，移除data:前缀
+          const processedMessage = message
+            .split('\n')
+            .map(line => {
+              // 移除行首的data:前缀
+              const dataMatch = line.match(/^\s*data:\s*(.*)$/i)
+              return dataMatch ? dataMatch[1] : line
+            })
+            .filter(line => line.trim() !== '')
+            .join('\n')
+          
+          if (processedMessage) {
+            accumulatedContent += processedMessage
+            // 立即调用回调函数，传递完整的累积内容
+            // TypewriterText组件会自动处理打字机效果
+            onChunk(accumulatedContent, accumulatedContent)
+          }
+        }
+      }
+    }
+    
+    // 读取数据的函数
+    const read = () => {
+      return reader.read().then(({ done, value }) => {
+        processSSEData(value)
+        
+        if (done) {
+          isComplete = true
+          // 处理剩余的SSE缓冲区内容
+          if (sseBuffer.trim()) {
+            const processedMessage = sseBuffer
+              .split('\n')
+              .map(line => {
+                const dataMatch = line.match(/^\s*data:\s*(.*)$/i)
+                return dataMatch ? dataMatch[1] : line
+              })
+              .filter(line => line.trim() !== '')
+              .join('\n')
+            
+            if (processedMessage) {
+              accumulatedContent += processedMessage
+              onChunk(accumulatedContent, accumulatedContent)
+            }
+          }
+          
+          console.log('流式请求完成，总内容长度:', accumulatedContent.length)
+          onComplete(accumulatedContent)
+          return
+        }
+        
+        // 继续读取
+        return read()
+      })
+    }
+    
+    // 开始读取
+    return read()
   })
   .catch(error => {
     console.error('流式请求错误:', error)
-    onError(error)
+    if (typeof onError === 'function') {
+      onError(error)
+    }
   })
 }
 

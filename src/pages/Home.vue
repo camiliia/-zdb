@@ -3,7 +3,7 @@
     <div class="card zootopia-card">
       <div class="home-header">
         <h1>绵阳青年疗愈消费行为调查</h1>
-        <div class="subtitle">探索城市青年的疗愈需求与消费偏好</div>
+        <div class="subtitle">探索您的疗愈需求，发现专属的动物城角色与疗愈推荐</div>
       </div>
       
       <!-- 测试加载动画 -->
@@ -14,14 +14,93 @@
       <div class="home-content">
         <div class="intro">
           <p>亲爱的参与者：</p>
-          <p>您好！我们是绵阳青年疗愈消费行为研究团队。为了深入了解当代青年的压力状况、疗愈认知及消费行为，我们开展了此次调查。</p>
+          <p>您好！我们是绵阳青年疗愈消费行为研究团队。为了深入了解当代青年的压力状况、疗愈认知及消费行为，我们开展了此次调查。完成这份有趣的调查，您将获得：</p>
+        </div>
+        
+        <!-- 新增的福利展示区 -->
+        <div class="benefits">
+          <div class="benefit-item">
+            <div class="benefit-icon">
+              <!-- 可爱兔子简笔画 -->
+              <svg width="32" height="32" viewBox="0 0 32 32">
+                <!-- 头部 -->
+                <circle cx="16" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/>
+                <!-- 身体 -->
+                <ellipse cx="16" cy="24" rx="10" ry="6" fill="none" stroke="currentColor" stroke-width="2"/>
+                <!-- 耳朵 -->
+                <path d="M12 4L10 1L13 3L12 4Z" fill="currentColor"/>
+                <path d="M20 4L22 1L19 3L20 4Z" fill="currentColor"/>
+                <!-- 眼睛 -->
+                <circle cx="14" cy="11" r="2" fill="currentColor"/>
+                <circle cx="18" cy="11" r="2" fill="currentColor"/>
+                <!-- 高光 -->
+                <circle cx="13.5" cy="10.5" r="0.5" fill="white" stroke="white"/>
+                <circle cx="17.5" cy="10.5" r="0.5" fill="white" stroke="white"/>
+                <!-- 腮红 -->
+                <circle cx="12" cy="14" r="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                <circle cx="20" cy="14" r="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                <!-- 嘴巴 -->
+                <path d="M15 15C15 16 17 16 17 15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="benefit-content">
+              <h4>专属动物城角色匹配</h4>
+              <p>根据您的性格和压力状况，匹配最适合您的动物城角色</p>
+            </div>
+          </div>
+          <div class="benefit-item">
+            <div class="benefit-icon">
+              <!-- 可爱书籍简笔画 -->
+              <svg width="32" height="32" viewBox="0 0 32 32">
+                <!-- 书脊 -->
+                <rect x="8" y="6" width="2" height="20" rx="1" fill="currentColor"/>
+                <!-- 书页 -->
+                <path d="M10 6L24 8L24 26L10 28Z" fill="none" stroke="currentColor" stroke-width="2"/>
+                <!-- 可爱表情 -->
+                <circle cx="16" cy="14" r="1" fill="currentColor"/>
+                <circle cx="20" cy="14" r="1" fill="currentColor"/>
+                <path d="M17 18C17 19 19 19 19 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                <!-- 装饰元素 -->
+                <path d="M13 10C13 10 14 11 16 11C18 11 19 10 19 10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                <path d="M13 20C13 20 14 21 16 21C18 21 19 20 19 20" fill="none" stroke="currentColor" stroke-width="1.5"/>
+              </svg>
+            </div>
+            <div class="benefit-content">
+              <h4>个性化疗愈书籍推荐</h4>
+              <p>为您推荐适合当前状态的疗愈书籍，助您缓解压力</p>
+            </div>
+          </div>
+          <div class="benefit-item">
+            <div class="benefit-icon">
+              <!-- 可爱电影简笔画 -->
+              <svg width="32" height="32" viewBox="0 0 32 32">
+                <!-- 电影屏幕 -->
+                <rect x="8" y="8" width="16" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+                <!-- 可爱表情 -->
+                <circle cx="13" cy="13" r="1" fill="currentColor"/>
+                <circle cx="19" cy="13" r="1" fill="currentColor"/>
+                <path d="M14 17C14 18 18 18 18 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                <!-- 投影灯 -->
+                <path d="M12 6L16 8L20 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <!-- 底座 -->
+                <path d="M12 20L20 20L20 22L12 22Z" fill="none" stroke="currentColor" stroke-width="2"/>
+                <!-- 装饰元素 -->
+                <circle cx="14" cy="24" r="1" fill="currentColor"/>
+                <circle cx="18" cy="24" r="1" fill="currentColor"/>
+              </svg>
+            </div>
+            <div class="benefit-content">
+              <h4>精选疗愈电影推荐</h4>
+              <p>基于您的偏好，推荐温暖治愈的电影作品</p>
+            </div>
+          </div>
         </div>
         
         <div class="info">
           <h3>调查说明</h3>
           <ul>
             <li>本次调查采用匿名形式，数据仅用于学术研究</li>
-            <li>预计耗时约15-20分钟，请在安静环境下填写</li>
+            <li>预计耗时约7-10分钟，请在安静环境下填写</li>
             <li>所有问题无对错之分，请根据您的真实情况回答</li>
           </ul>
         </div>
@@ -40,7 +119,7 @@
           :disabled="!agreed"
           @click="startSurvey"
         >
-          开始填写问卷
+          开始探索我的专属疗愈方案
         </button>
         <!-- 趴趴组件 -->
         <div class="papa-component">
@@ -117,6 +196,67 @@ const startSurvey = () => {
 .intro {
   margin-bottom: 24px;
   line-height: 1.8;
+}
+
+/* 福利展示区样式 */
+.benefits {
+  margin-bottom: 30px;
+  background-color: rgba(255, 255, 255, 0.1);
+  border-radius: 15px;
+  padding: 20px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+}
+
+.benefit-item {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 16px;
+  padding: 12px;
+  background-color: rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.benefit-item:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+}
+
+.benefit-item:last-child {
+  margin-bottom: 0;
+}
+
+.benefit-icon {
+  font-size: 32px;
+  margin-right: 16px;
+  flex-shrink: 0;
+  animation: bounce 2s infinite;
+}
+
+.benefit-content h4 {
+  margin: 0 0 6px 0;
+  color: var(--primary-color);
+  font-size: 18px;
+}
+
+.benefit-content p {
+  margin: 0;
+  color: var(--light-text);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* 福利图标弹跳动画 */
+@keyframes bounce {
+  0%, 20%, 50%, 80%, 100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-10px);
+  }
+  60% {
+    transform: translateY(-5px);
+  }
 }
 
 .info {
