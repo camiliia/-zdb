@@ -3,7 +3,7 @@
     <div class="card zootopia-card">
       <div class="recommendation-header">
         <h1>✨ 您的专属疗愈建议 ✨</h1>
-        <div class="subtitle">基于您的回答，为您量身定制</div>
+        <div class="subtitle">{{ isSharedView ? '这是一份分享的疗愈建议，你也可以生成自己的' : '基于您的回答，为您量身定制' }}</div>
       </div>
       
       <!-- 错误提示 -->
@@ -14,17 +14,14 @@
         </div>
       </div>
       
-      <!-- 加载状态 -->
-      <div v-if="loading" class="loading-container">
-        <BrewingTeaLoader />
-        <div class="loading-text">稍微等等~~我们正在为您生成专属建议...</div>
-      </div>
-      
       <!-- 错误状态 -->
-      <div v-else-if="error" class="error-container">
+      <div v-if="error" class="error-container">
         <div class="error-icon">⚠️</div>
         <div class="error-text">{{ errorMessage }}</div>
-        <button class="button button-primary" @click="retry">
+        <button v-if="isSharedView" class="button button-primary" @click="goToHome">
+          立即填写
+        </button>
+        <button v-else class="button button-primary" @click="retry">
           重新生成
         </button>
       </div>
@@ -32,21 +29,36 @@
       <!-- 建议内容 -->
       <div v-else class="recommendation-content">
         <div class="content-section">
-          <TypewriterText :text="content" :speed="50" />
+          <div class="ai-chat">
+            <div class="ai-bubble">
+              <div v-if="loading && !content" class="loading-container">
+                <BrewingTeaLoader />
+                <div class="loading-text">稍微等等~~我们正在为您生成专属建议...</div>
+              </div>
+              <template v-else>
+                <div v-if="loading" class="loading-text">生成中...</div>
+                <TypewriterText v-if="useTypewriter" class="ai-render" :text="content" :speed="35" :final="streamFinal" :formatter="renderMarkdown" @done="typedDone = true" />
+                <div v-else class="ai-render" v-html="formattedContent"></div>
+              </template>
+            </div>
+          </div>
         </div>
         
         <!-- 操作按钮 -->
-        <div class="button-group">
+        <div v-if="!loading || content" class="button-group">
+          <button v-if="isSharedView" class="button button-primary" @click="goToHome">
+            立即填写
+          </button>
           <button class="button button-secondary" @click="showShareOptions = !showShareOptions">
             分享建议
           </button>
-          <button class="button button-primary" @click="goToComplete">
+          <button v-if="!isSharedView" class="button button-primary" @click="goToComplete">
             完成
           </button>
         </div>
         
         <!-- 分享选项弹窗 -->
-        <div v-if="showShareOptions" class="share-options">
+        <div v-if="(!loading || content) && showShareOptions" class="share-options">
           <div class="share-options-content">
             <h3>分享到</h3>
             <div class="share-buttons">
@@ -80,13 +92,14 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref, onMounted, watch, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useStore } from 'vuex'
-import { submitSurveyStream } from '../utils/api'
+import { submitSurveyStream, getSurveyHistory, getAuthKey } from '../utils/api'
 import BrewingTeaLoader from '../components/BrewingTeaLoader.vue'
 import TypewriterText from '../components/TypewriterText.vue'
 import { isWechat, configureWechat, setShareConfig } from '../utils/wechatShare'
+import { hasCompletedSurvey } from '../utils/cookie'
 import html2canvas from 'html2canvas'
 
 const router = useRouter()
@@ -99,14 +112,277 @@ const errorMessage = ref('')
 const content = ref('')
 const surveyData = ref(null)
 const showShareOptions = ref(false)
+const authKey = ref('')
+const contentSource = ref('unknown')
+const streamFinal = ref(false)
+const typedDone = ref(false)
 
 // 当前页面的分享信息
 const shareInfo = {
   title: '我的专属疗愈建议',
   description: '基于绵阳青年疗愈消费行为调查生成的专属建议',
-  url: window.location.origin, // 分享链接指向首页
   image: `${window.location.origin}/vite.svg`
 }
+
+const shareUrl = computed(() => {
+  const key = (authKey.value || '').trim()
+  const base = `http://159.75.37.44:5173${window.location.pathname}`
+  if (!key) return `${base}#/recommendation`
+  return `${base}#/recommendation?authKey=${encodeURIComponent(key)}`
+})
+
+const isSharedView = computed(() => {
+  const key = typeof route.query.authKey === 'string' ? route.query.authKey.trim() : ''
+  return !!key
+})
+
+const useTypewriter = computed(() => contentSource.value === 'stream' && !typedDone.value)
+
+const escapeHtml = (value) => {
+  return (value ?? '')
+    .toString()
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+const sanitizeUrl = (value) => {
+  const url = (value ?? '').toString().trim()
+  if (!url) return ''
+  const lower = url.toLowerCase()
+  if (lower.startsWith('http://') || lower.startsWith('https://') || lower.startsWith('mailto:')) return url
+  if (url.startsWith('/') || url.startsWith('#')) return url
+  return ''
+}
+
+const normalizeCjkSpacing = (value) => {
+  const text = (value ?? '').toString()
+  return text
+    .replace(/([\u3400-\u9FFF\uF900-\uFAFF])\s+([\u3400-\u9FFF\uF900-\uFAFF])/g, '$1$2')
+    .replace(/([，。！？；：、])\s+/g, '$1')
+}
+
+const renderInlineMarkdown = (value) => {
+  const input = (value ?? '').toString()
+  const parts = input.split('`')
+  let html = ''
+
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i]
+    if (i % 2 === 1) {
+      html += `<code>${escapeHtml(part)}</code>`
+      continue
+    }
+
+    let escaped = escapeHtml(normalizeCjkSpacing(part))
+
+    escaped = escaped.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_m, text, url) => {
+      const safe = sanitizeUrl(url)
+      if (!safe) return text
+      return `<a href="${escapeHtml(safe)}" target="_blank" rel="noopener noreferrer">${text}</a>`
+    })
+
+    escaped = escaped
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/__(.+?)__/g, '<strong>$1</strong>')
+      .replace(/\*(.+?)\*/g, '<em>$1</em>')
+      .replace(/_(.+?)_/g, '<em>$1</em>')
+      .replace(/~~(.+?)~~/g, '<del>$1</del>')
+
+    html += escaped
+  }
+
+  return html
+}
+
+const renderMarkdown = (value) => {
+  const raw = (value ?? '').toString().replace(/\r\n/g, '\n').replace(/\r/g, '\n')
+  if (!raw.trim()) return ''
+
+  const lines = raw.split('\n')
+  let html = ''
+  let inUl = false
+  let inOl = false
+  let inBlockquote = false
+  let inCode = false
+  let codeLang = ''
+  let codeLines = []
+  let pendingHeadingLevel = 0
+
+  const closeLists = () => {
+    if (inUl) {
+      html += '</ul>'
+      inUl = false
+    }
+    if (inOl) {
+      html += '</ol>'
+      inOl = false
+    }
+  }
+
+  const closeBlockquote = () => {
+    if (inBlockquote) {
+      html += '</blockquote>'
+      inBlockquote = false
+    }
+  }
+
+  const closeCode = () => {
+    if (inCode) {
+      const langClass = codeLang ? ` class="language-${escapeHtml(codeLang)}"` : ''
+      html += `<pre><code${langClass}>${escapeHtml(codeLines.join('\n'))}</code></pre>`
+      inCode = false
+      codeLang = ''
+      codeLines = []
+    }
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    const normalizedLine = line.replace(/^[\uFEFF\u200B\u200C\u200D\u2060]+/, '')
+    const trimmed = normalizedLine.trim()
+
+    const fenceMatch = trimmed.match(/^```(\w+)?\s*$/)
+    if (fenceMatch) {
+      pendingHeadingLevel = 0
+      closeLists()
+      closeBlockquote()
+      if (inCode) {
+        closeCode()
+      } else {
+        inCode = true
+        codeLang = fenceMatch[1] || ''
+        codeLines = []
+      }
+      continue
+    }
+
+    if (inCode) {
+      codeLines.push(line)
+      continue
+    }
+
+    if (!trimmed) {
+      closeLists()
+      closeBlockquote()
+      continue
+    }
+
+    if (pendingHeadingLevel) {
+      if (trimmed.match(/^#{1,6}(\s|$)/) || trimmed.match(/^(-{3,}|_{3,}|\*{3,})\s*(#{1,6})/) || trimmed.match(/^(\*\s*\*\s*\*|-{3,}|_{3,})$/)) {
+        pendingHeadingLevel = 0
+        i--
+        continue
+      }
+      closeLists()
+      closeBlockquote()
+      const text = trimmed.replace(/\s+#+\s*$/, '').trim()
+      if (text) {
+        html += `<h${pendingHeadingLevel}>${renderInlineMarkdown(text)}</h${pendingHeadingLevel}>`
+      }
+      pendingHeadingLevel = 0
+      continue
+    }
+
+    const headingOnlyMatch = trimmed.match(/^#{1,6}$/)
+    if (headingOnlyMatch) {
+      closeLists()
+      closeBlockquote()
+      pendingHeadingLevel = headingOnlyMatch[0].length
+      continue
+    }
+
+    const hrHeadingMatch = trimmed.match(/^(-{3,}|_{3,}|\*{3,})\s*(#{1,6})(.*)$/)
+    if (hrHeadingMatch) {
+      closeLists()
+      closeBlockquote()
+      html += '<hr />'
+      const level = hrHeadingMatch[2].length
+      const rest = (hrHeadingMatch[3] || '').trim()
+      const headingText = rest.replace(/\s+#+\s*$/, '').trim()
+      if (headingText) {
+        html += `<h${level}>${renderInlineMarkdown(headingText)}</h${level}>`
+      } else {
+        pendingHeadingLevel = level
+      }
+      continue
+    }
+
+    const hrMatch = trimmed.match(/^(\*\s*\*\s*\*|-{3,}|_{3,})$/)
+    if (hrMatch) {
+      closeLists()
+      closeBlockquote()
+      html += '<hr />'
+      continue
+    }
+
+    const headingMatch = trimmed.match(/^(#{1,6})\s*(.+?)(\s+#+\s*)?$/)
+    if (headingMatch) {
+      closeLists()
+      closeBlockquote()
+      const level = headingMatch[1].length
+      const headingText = (headingMatch[2] || '').trim()
+      if (headingText) {
+        html += `<h${level}>${renderInlineMarkdown(headingText)}</h${level}>`
+      }
+      continue
+    }
+
+    const quoteMatch = trimmed.match(/^>\s?(.*)$/)
+    if (quoteMatch) {
+      closeLists()
+      if (!inBlockquote) {
+        html += '<blockquote>'
+        inBlockquote = true
+      }
+      const text = quoteMatch[1] || ''
+      html += `<p>${renderInlineMarkdown(text)}</p>`
+      continue
+    } else {
+      closeBlockquote()
+    }
+
+    const ulMatch = trimmed.match(/^[-*+]\s+(.*)$/)
+    if (ulMatch) {
+      if (inOl) {
+        html += '</ol>'
+        inOl = false
+      }
+      if (!inUl) {
+        html += '<ul>'
+        inUl = true
+      }
+      html += `<li>${renderInlineMarkdown(ulMatch[1])}</li>`
+      continue
+    }
+
+    const olMatch = trimmed.match(/^(\d+)[\.\、]\s+(.*)$/)
+    if (olMatch) {
+      if (inUl) {
+        html += '</ul>'
+        inUl = false
+      }
+      if (!inOl) {
+        html += '<ol>'
+        inOl = true
+      }
+      html += `<li>${renderInlineMarkdown(olMatch[2])}</li>`
+      continue
+    }
+
+    closeLists()
+    html += `<p>${renderInlineMarkdown(trimmed)}</p>`
+  }
+
+  closeCode()
+  closeLists()
+  closeBlockquote()
+  return html
+}
+
+const formattedContent = computed(() => renderMarkdown(content.value))
 
 // 模拟从后端获取微信配置（实际项目中需要后端接口提供）
 const getWechatConfig = async () => {
@@ -190,7 +466,7 @@ const initWechatShare = async () => {
     setShareConfig({
       title: shareInfo.title,
       desc: shareInfo.description,
-      link: shareInfo.url,
+      link: shareUrl.value,
       imgUrl: shareInfo.image
     })
   } catch (err) {
@@ -198,17 +474,13 @@ const initWechatShare = async () => {
   }
 }
 
-// 页面加载完成后初始化微信分享
-onMounted(() => {
-  initWechatShare()
-})
-
 // 监听content变化，保存到本地存储
 watch(content, (newContent) => {
   if (newContent) {
-    // 保存到本地存储
-    const surveyId = getSurveyId()
-    localStorage.setItem(`${surveyId}_recommendation`, newContent)
+    const storageKey = getRecommendationStorageKey()
+    if (storageKey) {
+      localStorage.setItem(storageKey, newContent)
+    }
   }
 }, { immediate: true })  // 添加immediate选项，确保初始值也会触发
 
@@ -336,41 +608,89 @@ const getSurveyId = () => {
   return `survey_${surveyMeta.start_time.replace(/[^a-zA-Z0-9]/g, '_')}`
 }
 
-// 初始化页面
-onMounted(() => {
+const getRecommendationStorageKey = () => {
+  if (authKey.value) return `survey_${authKey.value}_recommendation`
   try {
-    // 获取问卷数据
-    surveyData.value = store.getters.getFullSurveyData
-    
-    // 验证问卷是否完整
-    const missingFields = validateSurveyCompletion()
-    if (missingFields.length > 0) {
-      loading.value = false
-      error.value = true
-      console.log('问卷尚未完成，重定向到首页')
-      // 直接重定向到首页
-      router.push('/')
-      return
-    }
-    
-    // 检查本地存储中是否有保存的建议内容
     const surveyId = getSurveyId()
-    const savedContent = localStorage.getItem(`${surveyId}_recommendation`)
-    
-    if (savedContent) {
-      // 如果有保存的内容，直接使用
-      content.value = savedContent
-      loading.value = false
-      console.log('使用本地存储的建议内容')
-    } else {
-      // 否则发送流式请求
-      sendStreamRequest()
-    }
+    return `${surveyId}_recommendation`
   } catch (err) {
-    console.error('页面初始化错误:', err)
+    return null
+  }
+}
+
+const tryLoadHistory = async () => {
+  try {
+    const res = await getSurveyHistory(authKey.value)
+    if (res && res.code === 200 && typeof res.data === 'string' && res.data.trim()) {
+      content.value = res.data
+      contentSource.value = 'history'
+      loading.value = false
+      error.value = false
+      errorMessage.value = ''
+      return true
+    }
+    return false
+  } catch (err) {
+    return false
+  }
+}
+
+const loadInitialContent = async () => {
+  const routeAuthKey = typeof route.query.authKey === 'string' ? route.query.authKey.trim() : ''
+  authKey.value = routeAuthKey || getAuthKey()
+  initWechatShare()
+
+  const storageKey = getRecommendationStorageKey()
+  const savedContent = storageKey ? localStorage.getItem(storageKey) : null
+  if (savedContent) {
+    content.value = savedContent
+    contentSource.value = 'cache'
+    loading.value = false
+    return
+  }
+
+  if (isSharedView.value) {
+    const loaded = await tryLoadHistory()
+    if (loaded) return
+    router.replace({ path: '/', query: { forceFill: '1' } })
+    return
+  }
+
+  if (await tryLoadHistory()) return
+
+  surveyData.value = store.getters.getFullSurveyData
+
+  const missingFields = validateSurveyCompletion()
+  if (missingFields.length > 0) {
     loading.value = false
     error.value = true
-    // 发生错误也重定向到首页
+    if (isSharedView.value) {
+      errorMessage.value = '该链接暂无可展示的建议，你可以立即填写生成自己的'
+      return
+    }
+    if (hasCompletedSurvey()) {
+      errorMessage.value = '未能加载历史建议，请稍后重试'
+      return
+    }
+    router.push('/')
+    return
+  }
+
+  sendStreamRequest()
+}
+
+// 初始化页面
+onMounted(async () => {
+  try {
+    await loadInitialContent()
+  } catch (err) {
+    console.error('页面初始化错误:', err)
+    if (isSharedView.value) {
+      router.replace({ path: '/', query: { forceFill: '1' } })
+      return
+    }
+    loading.value = false
+    error.value = true
     router.push('/')
   }
 })
@@ -380,6 +700,9 @@ const sendStreamRequest = () => {
   loading.value = true
   error.value = false
   content.value = ''
+  contentSource.value = 'stream'
+  streamFinal.value = false
+  typedDone.value = false
   
   try {
     // 确保surveyData存在且有效
@@ -401,6 +724,8 @@ const sendStreamRequest = () => {
       // 完成回调
       (finalResult) => {
         loading.value = false
+        content.value = finalResult
+        streamFinal.value = true
         console.log('流式请求完成:', finalResult.length)
       },
       // 错误回调
@@ -409,7 +734,8 @@ const sendStreamRequest = () => {
         error.value = true
         errorMessage.value = `生成失败：${err.message || '网络异常，请稍后重试'}`
         console.error('流式请求错误:', err)
-      }
+      },
+      authKey.value
     )
   } catch (err) {
     loading.value = false
@@ -421,7 +747,31 @@ const sendStreamRequest = () => {
 
 // 重试生成
 const retry = () => {
+  const storageKey = getRecommendationStorageKey()
+  if (storageKey) {
+    localStorage.removeItem(storageKey)
+  }
+
+  if (hasCompletedSurvey() && (!surveyData.value || validateSurveyCompletion().length > 0)) {
+    loading.value = true
+    error.value = false
+    content.value = ''
+    contentSource.value = 'history'
+    tryLoadHistory().then((loaded) => {
+      if (!loaded) {
+        loading.value = false
+        error.value = true
+        errorMessage.value = '暂无历史建议，请重新填写问卷'
+      }
+    })
+    return
+  }
+
   sendStreamRequest()
+}
+
+const goToHome = () => {
+  router.push({ path: '/', query: { forceFill: '1' } })
 }
 
 // 分享到微信好友
@@ -440,7 +790,7 @@ const shareToWeibo = () => {
   const shareText = `${shareInfo.title}\n${content.value.substring(0, 100)}...`
   const weiboUrl = `https://service.weibo.com/share/share.php?` +
     `title=${encodeURIComponent(shareText)}&` +
-    `url=${encodeURIComponent(shareInfo.url)}&` +
+    `url=${encodeURIComponent(shareUrl.value)}&` +
     `pic=${encodeURIComponent(shareInfo.image)}`
   
   window.open(weiboUrl, '_blank', 'width=600,height=500')
@@ -458,7 +808,7 @@ const shareToMoments = async () => {
       if (typeof wx !== 'undefined') {
         wx.updateTimelineShareData({
           title: shareInfo.title,
-          link: shareInfo.url,
+          link: shareUrl.value,
           imgUrl: screenshotDataUrl,
           success: () => {
             console.log('分享到朋友圈配置成功')
@@ -509,12 +859,12 @@ const copyContent = async () => {
 // 复制链接到剪贴板
 const copyLink = async () => {
   try {
-    await navigator.clipboard.writeText(shareInfo.url)
+    await navigator.clipboard.writeText(shareUrl.value)
     alert('链接已成功复制到剪贴板！')
   } catch (err) {
     // 兼容性处理
     const textArea = document.createElement('textarea')
-    textArea.value = shareInfo.url
+    textArea.value = shareUrl.value
     textArea.style.position = 'fixed'
     textArea.style.left = '-999999px'
     textArea.style.top = '-999999px'
@@ -526,7 +876,7 @@ const copyLink = async () => {
       document.execCommand('copy')
       alert('链接已成功复制到剪贴板！')
     } catch (err) {
-      alert('复制失败，请手动复制链接：' + shareInfo.url)
+      alert('复制失败，请手动复制链接：' + shareUrl.value)
     }
     
     document.body.removeChild(textArea)
@@ -572,6 +922,137 @@ const goToComplete = () => {
   border-radius: 15px;
   border: 3px solid #ffd166;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.ai-chat {
+  display: flex;
+  align-items: flex-start;
+}
+
+.ai-bubble {
+  flex: 1 1 auto;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  color: #111;
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', 'Apple Color Emoji', 'Segoe UI Emoji';
+  font-size: 15px;
+  line-height: 1.75;
+}
+
+.ai-render :deep(p) {
+  margin: 0 0 10px;
+}
+
+.ai-render :deep(hr) {
+  border: none;
+  border-top: 1px solid rgba(255, 209, 102, 0.9);
+  margin: 14px 0;
+}
+
+.ai-render :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+.ai-render :deep(ul),
+.ai-render :deep(ol) {
+  margin: 8px 0 12px;
+  padding-left: 20px;
+}
+
+.ai-render :deep(li) {
+  margin: 6px 0;
+}
+
+.ai-render :deep(strong) {
+  font-weight: 700;
+}
+
+.ai-render :deep(code) {
+  background: rgba(27, 31, 35, 0.06);
+  border: 1px solid rgba(27, 31, 35, 0.08);
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  font-size: 0.95em;
+}
+
+.ai-render :deep(pre) {
+  margin: 10px 0 14px;
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 209, 102, 0.9);
+  border-radius: 12px;
+  overflow: auto;
+}
+
+.ai-render :deep(pre code) {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 0.92em;
+  display: block;
+  white-space: pre;
+}
+
+.ai-render :deep(blockquote) {
+  margin: 10px 0 14px;
+  padding: 10px 12px;
+  border-left: 4px solid rgba(255, 209, 102, 1);
+  background: rgba(255, 255, 255, 0.6);
+  border-radius: 10px;
+}
+
+.ai-render :deep(blockquote p) {
+  margin: 0 0 8px;
+}
+
+.ai-render :deep(blockquote p:last-child) {
+  margin-bottom: 0;
+}
+
+.ai-render :deep(a) {
+  color: #2563eb;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ai-render :deep(h1),
+.ai-render :deep(h2),
+.ai-render :deep(h3),
+.ai-render :deep(h4),
+.ai-render :deep(h5),
+.ai-render :deep(h6) {
+  margin: 14px 0 10px;
+  font-weight: 800;
+  color: #111;
+}
+
+.ai-render :deep(h1) { font-size: 1.35rem; }
+.ai-render :deep(h2) { font-size: 1.22rem; }
+.ai-render :deep(h3) { font-size: 1.12rem; }
+.ai-render :deep(h4) { font-size: 1.05rem; }
+.ai-render :deep(h5) { font-size: 1rem; }
+.ai-render :deep(h6) { font-size: 0.95rem; }
+
+.ai-render :deep(em) {
+  font-style: italic;
+}
+
+.ai-render :deep(del) {
+  text-decoration: line-through;
+  opacity: 0.85;
+}
+
+.ai-heading {
+  margin: 12px 0 6px;
+  font-weight: 700;
+  color: #111;
+}
+
+.ai-spacer {
+  height: 10px;
 }
 
 .section-title {

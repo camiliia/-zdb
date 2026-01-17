@@ -1,12 +1,12 @@
 <template>
-  <div class="typewriter-container">
-    <div class="typewriter-text" v-html="displayedText"></div>
+  <div class="typewriter-container" :class="{ 'typewriter-rich': hasFormatter }">
+    <div class="typewriter-text" v-html="displayedHtml"></div>
     <span class="cursor" v-if="typing">|</span>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref, onMounted, watch, computed } from 'vue'
 
 // Props
 const props = defineProps({
@@ -17,15 +17,47 @@ const props = defineProps({
   speed: {
     type: Number,
     default: 50 // 打字速度，单位ms/字符
+  },
+  final: {
+    type: Boolean,
+    default: false
+  },
+  formatter: {
+    type: Function,
+    default: null
   }
 })
 
+const emit = defineEmits(['done'])
+
 // State
-const displayedText = ref('')
+const displayedRaw = ref('')
 const currentIndex = ref(0)
 const typing = ref(false)
 let animationFrameId = null
 let lastTypeTime = 0
+const hasEmittedDone = ref(false)
+
+const hasFormatter = computed(() => typeof props.formatter === 'function')
+
+const escapeHtml = (value) => {
+  return (value ?? '')
+    .toString()
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+const displayedHtml = computed(() => {
+  if (!hasFormatter.value) return displayedRaw.value
+  try {
+    return props.formatter(displayedRaw.value)
+  } catch (err) {
+    return escapeHtml(displayedRaw.value)
+  }
+})
 
 // 打字机效果
 const typeText = (timestamp) => {
@@ -33,6 +65,10 @@ const typeText = (timestamp) => {
   if (currentIndex.value >= cleanedText.value.length) {
     typing.value = false
     animationFrameId = null
+    if (props.final && !hasEmittedDone.value) {
+      hasEmittedDone.value = true
+      emit('done')
+    }
     return
   }
 
@@ -41,7 +77,7 @@ const typeText = (timestamp) => {
   // 控制打字速度
   if (!timestamp || timestamp - lastTypeTime >= props.speed) {
     // 添加下一个字符
-    displayedText.value += cleanedText.value.charAt(currentIndex.value)
+    displayedRaw.value += cleanedText.value.charAt(currentIndex.value)
     currentIndex.value++
     lastTypeTime = timestamp
   }
@@ -50,58 +86,46 @@ const typeText = (timestamp) => {
   animationFrameId = requestAnimationFrame(typeText)
 }
 
-// 清理文本（移除#号等）
+// 清理文本
 const cleanedText = ref('')
 
 const cleanText = (text) => {
-  // 移除所有#号
-  let cleaned = text.replace(/#/g, '')
-  // 移除Markdown加粗格式，保留内容
-  cleaned = cleaned.replace(/\*\*(.*?)\*\*/g, '$1')
-  // 合并连续的空格为单个空格
-  cleaned = cleaned.replace(/\s+/g, ' ')
-  // 恢复段落分隔符（将段落之间的空格转换为换行）
-  cleaned = cleaned.replace(/\s*？\s*/g, '？')
-  cleaned = cleaned.replace(/\s*。\s*/g, '。\n')
-  cleaned = cleaned.replace(/\s*，\s*/g, '，')
-  cleaned = cleaned.replace(/\s*、\s*/g, '、')
-  cleaned = cleaned.replace(/\s*：\s*/g, '：')
-  cleaned = cleaned.replace(/\s*；\s*/g, '；')
-  cleaned = cleaned.replace(/\s*！\s*/g, '！\n')
-  cleaned = cleaned.replace(/\s*“\s*/g, '“')
-  cleaned = cleaned.replace(/\s*”\s*/g, '”')
-  cleaned = cleaned.replace(/\s*（\s*/g, '（')
-  cleaned = cleaned.replace(/\s*）\s*/g, '）')
-  cleaned = cleaned.replace(/\s*\-\s*/g, '\-')
-  cleaned = cleaned.replace(/\s*\*\s*/g, '')
-  cleaned = cleaned.replace(/\s*>\s*/g, '>')
-  cleaned = cleaned.replace(/\s*·\s*/g, '·')
-  cleaned = cleaned.replace(/\s*\.\s*/g, '\.')
-  // 移除多余的空行
-  cleaned = cleaned.replace(/\n\s*\n/g, '\n')
-  // 确保标题后有换行
-  cleaned = cleaned.replace(/(🌿|🌙|✨|💌|🧶)/g, '\n$1')
-  return cleaned.trim()
+  const normalized = (text ?? '').toString().replace(/\r\n/g, '\n').replace(/\r/g, '\n')
+  if (hasFormatter.value) return normalized
+  return escapeHtml(normalized)
 }
 
 // 监听文本变化
-watch(() => props.text, (newText) => {
-  // 清理文本
-  cleanedText.value = cleanText(newText)
-  // 重置状态
-  displayedText.value = ''
+watch(() => [props.text, hasFormatter.value], ([newText]) => {
+  const nextCleaned = cleanText(newText)
+
+  if (nextCleaned.startsWith(cleanedText.value) && nextCleaned.length >= cleanedText.value.length) {
+    cleanedText.value = nextCleaned
+    if (!animationFrameId && currentIndex.value < cleanedText.value.length) {
+      animationFrameId = requestAnimationFrame(typeText)
+    }
+    return
+  }
+
+  cleanedText.value = nextCleaned
+  displayedRaw.value = ''
   currentIndex.value = 0
-  // 开始打字
+  hasEmittedDone.value = false
   if (animationFrameId) {
     cancelAnimationFrame(animationFrameId)
   }
   animationFrameId = requestAnimationFrame(typeText)
 }, { immediate: true })
 
+watch(() => props.final, (isFinal) => {
+  if (!isFinal) hasEmittedDone.value = false
+})
+
 // 组件挂载时开始打字
 onMounted(() => {
-  cleanedText.value = cleanText(props.text)
-  animationFrameId = requestAnimationFrame(typeText)
+  if (!animationFrameId && currentIndex.value < cleanedText.value.length) {
+    animationFrameId = requestAnimationFrame(typeText)
+  }
 })
 </script>
 
@@ -113,6 +137,10 @@ onMounted(() => {
   color: #333;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.typewriter-container.typewriter-rich {
+  white-space: normal;
 }
 
 .typewriter-text {

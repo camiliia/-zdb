@@ -66,7 +66,7 @@ const store = useStore()
 const shareInfo = {
   title: '绵阳青年疗愈消费行为调查',
   description: '参与调查，获取专属疗愈人格分析！',
-  link: window.location.origin,
+  link: 'http://159.75.37.44:5173',
   imgUrl: `${window.location.origin}/vite.svg` // 使用Vite默认图标
 }
 

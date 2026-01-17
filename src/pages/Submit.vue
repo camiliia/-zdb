@@ -82,7 +82,6 @@
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useStore } from 'vuex'
-import { submitSurvey as apiSubmitSurvey } from '../utils/api'
 import BrewingTeaLoader from '../components/BrewingTeaLoader.vue'
 
 const router = useRouter()
@@ -195,14 +194,8 @@ const submitSurveyLocal = async () => {
     })
     
     // 获取完整问卷数据
-    const fullSurveyData = store.getters.getFullSurveyData
-    
     // 直接跳转到建议页面，不等待API返回
     router.push('/recommendation')
-    
-    // 异步调用API提交问卷数据（不阻塞页面跳转）
-    await apiSubmitSurvey(fullSurveyData)
-    
   } catch (error) {
     console.error('提交失败：', error)
     // 如果页面已经跳转，这里的错误处理可能不会显示

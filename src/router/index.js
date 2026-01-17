@@ -336,16 +336,22 @@ router.beforeEach((to, from, next) => {
       // 检查其他部分是否有初始化或回答
       return !!surveyData.part_b || !!surveyData.part_c
     }
+
+    const isSharedRecommendation = (() => {
+      if (to.path !== '/recommendation') return false
+      const key = typeof to.query.authKey === 'string' ? to.query.authKey.trim() : ''
+      return !!key
+    })()
     
     // 如果用户访问的不是首页，且一道题都没有做，重定向到首页
-    if (to.path !== '/' && !hasStartedSurvey()) {
+    if (to.path !== '/' && !hasStartedSurvey() && !isSharedRecommendation) {
       console.log('用户未开始填写问卷，重定向到首页')
       next('/')
       return
     }
     
     // 如果用户访问推荐页面，检查问卷是否完整
-    if (to.path === '/recommendation' && !hasCompletedSurvey()) {
+    if (to.path === '/recommendation' && !hasCompletedSurvey() && !isSharedRecommendation) {
       // 检查问卷是否完整
       if (!validateSurveyCompletion(surveyData)) {
         console.log('问卷未完成，重定向到首页')
@@ -354,9 +360,11 @@ router.beforeEach((to, from, next) => {
       }
     }
     
+    const forceFill = to.query && to.query.forceFill === '1'
+
     // Cookie检查逻辑
     // 如果用户已完成问卷且访问首页，重定向到建议页面
-    if (hasCompletedSurvey() && to.path === '/') {
+    if (hasCompletedSurvey() && to.path === '/' && !forceFill) {
       console.log('用户已完成问卷，重定向到建议页面')
       next('/recommendation')
     } else {

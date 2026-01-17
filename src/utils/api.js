@@ -10,6 +10,8 @@ const api = axios.create({
   withCredentials: false
 })
 
+const AUTH_KEY_STORAGE_KEY = 'survey_authKey'
+
 // 请求拦截器
 api.interceptors.request.use(
   config => {
@@ -61,15 +63,66 @@ api.interceptors.response.use(
 
 // 直接调用真实API，不使用模拟数据
 
+const generateAuthKey = () => {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}_${Math.random().toString(36).slice(2, 10)}`
+}
+
+export const getAuthKey = () => {
+  try {
+    const existing = localStorage.getItem(AUTH_KEY_STORAGE_KEY)
+    if (existing) return existing
+    const created = generateAuthKey()
+    localStorage.setItem(AUTH_KEY_STORAGE_KEY, created)
+    return created
+  } catch (err) {
+    return generateAuthKey()
+  }
+}
+
+export const resetAuthKey = () => {
+  try {
+    const newKey = generateAuthKey()
+    localStorage.setItem(AUTH_KEY_STORAGE_KEY, newKey)
+    return newKey
+  } catch (err) {
+    const newKey = generateAuthKey()
+    try {
+      localStorage.setItem(AUTH_KEY_STORAGE_KEY, newKey)
+    } catch (_) {}
+    return newKey
+  }
+}
+
+const normalizeSurveySubmission = (surveySubmissionOrData) => {
+  if (typeof surveySubmissionOrData === 'string') return surveySubmissionOrData
+  return JSON.stringify(surveySubmissionOrData ?? {})
+}
+
+const buildSurveyPayload = (surveySubmissionOrData, authKey) => {
+  return {
+    surveySubmission: normalizeSurveySubmission(surveySubmissionOrData),
+    authKey: authKey || getAuthKey()
+  }
+}
+
 // 提交问卷数据（非流式）
-export const submitSurvey = async (data) => {
-  return await api.post('/getSurvey', data)
+export const submitSurvey = async (surveySubmissionOrData, authKey) => {
+  return await api.post('/getSurvey', buildSurveyPayload(surveySubmissionOrData, authKey))
+}
+
+export const getSurveyHistory = async (authKey) => {
+  const key = authKey || getAuthKey()
+  return await api.get(`/survey/${encodeURIComponent(key)}`)
 }
 
 // 提交问卷数据（流式响应）
-export const submitSurveyStream = (data, onChunk, onComplete, onError) => {
-  // 使用明确的后端API地址
-  const url = 'http://159.75.37.44:8082/getSurvey'
+export const submitSurveyStream = (surveySubmissionOrData, onChunk, onComplete, onError, authKey) => {
+  const base = (api.defaults.baseURL || '').toString().replace(/\/$/, '')
+  const url = `${base}/getSurvey`
+  const payload = buildSurveyPayload(surveySubmissionOrData, authKey)
   
   console.log('开始流式请求')
   
@@ -78,7 +131,7 @@ export const submitSurveyStream = (data, onChunk, onComplete, onError) => {
     headers: {
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify(data),
+    body: JSON.stringify(payload),
     credentials: 'omit'
   })
   .then(response => {
@@ -180,5 +233,8 @@ export const submitSurveyStream = (data, onChunk, onComplete, onError) => {
 // 整合为surveyApi对象
 export const surveyApi = {
   submitSurvey,
-  submitSurveyStream
+  submitSurveyStream,
+  getSurveyHistory,
+  getAuthKey,
+  resetAuthKey
 }

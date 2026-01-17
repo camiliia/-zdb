@@ -50,6 +50,7 @@ import { useStore } from 'vuex'
 import QuestionRate from '../../components/QuestionRate.vue'
 import TreadmillProgress from '../../components/TreadmillProgress.vue'
 import { setSurveyCompleted } from '../../utils/cookie'
+import { resetAuthKey } from '../../utils/api'
 
 const router = useRouter()
 const store = useStore()
@@ -138,6 +139,8 @@ const nextQuestion = async () => {
   
   // 设置Cookie标记用户已完成问卷
   setSurveyCompleted()
+
+  resetAuthKey()
   
   // 直接跳转到AI建议页面
   router.push('/recommendation')
